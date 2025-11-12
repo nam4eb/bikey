@@ -31,6 +31,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function histories()
+    {
+        return $this->hasMany(OrderHistory::class)->latest();
+    }
+
     public function recalcTotals(): void
     {
         $subtotal = (float) $this->items()->sum(\Illuminate\Support\Facades\DB::raw('unit_price * quantity'));
@@ -45,5 +50,20 @@ class Order extends Model
             'tax_total' => $tax,
             'grand_total' => $grand,
         ]);
+    }
+
+    public function addHistory(string $event, array $data = [], ?string $actorType = null, ?int $actorId = null, ?string $note = null): void
+    {
+        try {
+            $this->histories()->create([
+                'event' => $event,
+                'data' => $data,
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+                'note' => $note,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Failed to add order history: ' . $e->getMessage());
+        }
     }
 }

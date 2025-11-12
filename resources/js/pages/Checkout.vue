@@ -7,27 +7,52 @@
         <div class="lg:col-span-2 bg-white p-8 rounded-lg shadow-sm">
           <h2 class="text-2xl font-bold text-slate-800 mb-6">Thông tin giao hàng</h2>
           <form @submit.prevent="handleCheckout" class="space-y-4">
-            <div>
-              <label for="name" class="block text-sm font-medium text-slate-700">Họ và tên</label>
-              <input type="text" id="name" v-model="form.customer_name" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
-            </div>
-            <div>
-              <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
-              <input type="email" id="email" v-model="form.customer_email" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
-            </div>
-            <div>
-              <label for="phone" class="block text-sm font-medium text-slate-700">Số điện thoại</label>
-              <input type="tel" id="phone" v-model="form.customer_phone" required class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+            <div class="bg-slate-100 p-4 rounded-md">
+              <p class="text-sm text-slate-600">Bạn đang đặt hàng với tài khoản:</p>
+              <p class="font-semibold text-slate-800">{{ authStore.user.name }} ({{ authStore.user.email }})</p>
             </div>
             <div>
               <label for="address" class="block text-sm font-medium text-slate-700">Địa chỉ</label>
               <input type="text" id="address" v-model="form.shipping_address.line1" required placeholder="Số nhà, tên đường" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+              <p v-if="validationErrors['shipping_address.line1']" class="text-xs text-red-600 mt-1">{{ validationErrors['shipping_address.line1'][0] }}</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <input type="text" v-model="form.shipping_address.ward" required placeholder="Phường/Xã" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
-              <input type="text" v-model="form.shipping_address.district" required placeholder="Quận/Huyện" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
-              <input type="text" v-model="form.shipping_address.province" required placeholder="Tỉnh/Thành phố" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+              <div>
+                <input type="text" v-model="form.shipping_address.ward" required placeholder="Phường/Xã" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+                <p v-if="validationErrors['shipping_address.ward']" class="text-xs text-red-600 mt-1">{{ validationErrors['shipping_address.ward'][0] }}</p>
+              </div>
+              <div>
+                <input type="text" v-model="form.shipping_address.district" required placeholder="Quận/Huyện" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+                <p v-if="validationErrors['shipping_address.district']" class="text-xs text-red-600 mt-1">{{ validationErrors['shipping_address.district'][0] }}</p>
+              </div>
+              <div>
+                <input type="text" v-model="form.shipping_address.province" required placeholder="Tỉnh/Thành phố" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm">
+                <p v-if="validationErrors['shipping_address.province']" class="text-xs text-red-600 mt-1">{{ validationErrors['shipping_address.province'][0] }}</p>
+              </div>
             </div>
+
+            <div>
+              <label class="block text-sm font-medium text-slate-700">Phương thức thanh toán</label>
+              <div class="mt-1 grid grid-cols-2 gap-x-6 gap-y-3 text-sm text-slate-700">
+                <label class="inline-flex items-center gap-2">
+                  <input type="radio" value="cod" v-model="form.payment_method" class="text-red-600 focus:ring-red-500">
+                  <span>Thanh toán khi nhận hàng (COD)</span>
+                </label>
+                <label class="inline-flex items-center gap-2">
+                  <input type="radio" value="vnpay" v-model="form.payment_method" class="text-red-600 focus:ring-red-500">
+                  <span>Thanh toán online (VNPay)</span>
+                </label>
+                <label class="inline-flex items-center gap-2">
+                  <input type="radio" value="momo" v-model="form.payment_method" class="text-red-600 focus:ring-red-500">
+                  <span>Ví điện tử Momo</span>
+                </label>
+                <label class="inline-flex items-center gap-2">
+                  <input type="radio" value="zalopay" v-model="form.payment_method" class="text-red-600 focus:ring-red-500">
+                  <span>Ví ZaloPay</span>
+                </label>
+              </div>
+            </div>
+
             <div>
               <label for="notes" class="block text-sm font-medium text-slate-700">Ghi chú</label>
               <textarea id="notes" v-model="form.notes" rows="3" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm"></textarea>
@@ -60,7 +85,7 @@
           </div>
           <button @click="handleCheckout" :disabled="loading" class="mt-6 w-full bg-slate-800 text-white py-3 rounded-lg hover:bg-slate-700 transition-colors font-bold disabled:bg-slate-400">
             <span v-if="loading">Đang xử lý...</span>
-            <span v-else>ĐẶT HÀNG</span>
+            <span v-else>{{ form.payment_method === 'online' ? 'TẠO ĐƠN & HIỂN THỊ QR' : 'ĐẶT HÀNG' }}</span>
           </button>
         </div>
       </div>
@@ -84,37 +109,49 @@ const authStore = useAuthStore();
 const router = useRouter();
 
 const loading = ref(false);
+const validationErrors = ref({});
 
 const form = ref({
-  customer_name: '',
-  customer_email: '',
-  customer_phone: '',
   shipping_address: {
     line1: '',
     ward: '',
     district: '',
     province: '',
   },
+  payment_method: 'cod',
   notes: '',
 });
 
 onMounted(() => {
-  if (authStore.isAuthenticated) {
-    form.value.customer_name = authStore.user.name;
-    form.value.customer_email = authStore.user.email;
-  }
+  // Pre-fill fields if user has them, but they are not submitted directly.
+  // The backend will use the authenticated user's details.
 });
 
 const handleCheckout = async () => {
   loading.value = true;
+  validationErrors.value = {};
   try {
     const response = await apiClient.post('/checkout', form.value);
     cartStore.fetchCart(); // Clear cart on frontend
-    // Redirect to a thank you page with order details
-    router.push({ name: 'order.success', params: { orderId: response.data.order.id } });
+
+    const orderId = response.data?.order?.id;
+    if (form.value.payment_method === 'cod') {
+      router.push({ name: 'order.success', params: { orderId } });
+    } else {
+      // Redirect to payment page to handle gateway redirection
+      router.push({
+        name: 'payment.redirect',
+        params: { orderId },
+        query: { gateway: form.value.payment_method }
+      });
+    }
   } catch (error) {
-    console.error('Checkout failed:', error);
-    alert('Đã có lỗi xảy ra. Vui lòng thử lại.');
+    if (error.response && error.response.status === 422) {
+      validationErrors.value = error.response.data.errors;
+    } else {
+      console.error('Checkout failed:', error);
+      alert('Đã có lỗi xảy ra. Vui lòng thử lại.');
+    }
   } finally {
     loading.value = false;
   }

@@ -64,8 +64,9 @@
               Chào, {{ authStore.user.name }}
               <svg class="w-4 h-4 fill-current opacity-60" :class="{ 'opacity-100': isProfileMenuOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
             </a>
-            <div v-if="isProfileMenuOpen" @mouseenter="openProfileMenu" @mouseleave="scheduleCloseProfileMenu" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-20">
+            <div v-if="isProfileMenuOpen" @mouseenter="openProfileMenu" @mouseleave="scheduleCloseProfileMenu" class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-20">
               <router-link :to="{ name: 'profile' }" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Hồ sơ của bạn</router-link>
+              <router-link :to="{ name: 'orders.index' }" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Đơn hàng của tôi</router-link>
               <a href="#" @click.prevent="handleLogout" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Đăng xuất</a>
             </div>
           </li>

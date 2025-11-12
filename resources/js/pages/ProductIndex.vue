@@ -12,6 +12,17 @@
         </aside>
 
         <main class="lg:col-span-3">
+          <div class="flex items-center justify-end mb-4">
+            <div class="flex items-center gap-2">
+              <label class="text-sm text-slate-600">Sắp xếp:</label>
+              <select v-model="selectedSort" @change="handleSortChange" class="rounded-md border-slate-300 text-sm">
+                <option value="newest">Mới nhất</option>
+                <option value="price_asc">Giá tăng dần</option>
+                <option value="price_desc">Giá giảm dần</option>
+              </select>
+            </div>
+          </div>
+
           <div v-if="productStore.loading" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
             <div v-for="i in 6" :key="i" class="bg-white rounded-lg shadow-md p-4 animate-pulse">
               <div class="bg-slate-200 h-40 rounded-md"></div>
@@ -67,6 +78,7 @@ const route = useRoute();
 const selectedBrand = ref(null);
 const selectedCategory = ref(null);
 const priceRange = ref({ min: null, max: null });
+const selectedSort = ref('newest');
 
 const pageTitle = computed(() => {
   const s = route.query?.search || route.query?.q;
@@ -116,6 +128,11 @@ const loadProducts = (page = 1, params = {}) => {
   if (priceRange.value.max) {
     filters.max_price = priceRange.value.max;
   }
+
+  if (selectedSort.value && selectedSort.value !== 'newest') {
+    filters.sort = selectedSort.value;
+  }
+
   productStore.fetchProducts(filters);
 };
 
@@ -125,15 +142,11 @@ const handlePageChange = (page) => {
 
 const handleBrandChange = (brandSlug) => {
   selectedBrand.value = brandSlug;
-  // When selecting a brand manually, clear category filter to avoid conflicting filters (optional)
-  // selectedCategory.value = null;
   loadProducts(1);
 };
 
 const handleCategoryChange = (categorySlug) => {
   selectedCategory.value = categorySlug;
-  // When selecting a category manually, you may clear brand filter if desired
-  // selectedBrand.value = null;
   loadProducts(1);
 };
 
@@ -142,7 +155,9 @@ const handlePriceChange = (prices) => {
   loadProducts(1);
 };
 
-
+const handleSortChange = () => {
+  loadProducts(1);
+};
 
 // Watch the route path to react to all param/query changes in a single, stable trigger
 watch(
@@ -152,6 +167,8 @@ watch(
     // Sync filters from route/props
     selectedBrand.value = newParams.slug || (props.slug || null);
     selectedCategory.value = newParams.category || (props.category || null);
+    // Reset sort when navigating via route
+    selectedSort.value = 'newest';
     loadProducts(1, newParams);
   },
   { immediate: true }

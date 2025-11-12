@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,6 +15,14 @@ class Product extends Model
     protected $casts = [
         'specs' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Product $p) {
+            $p->name_ascii = TextNormalizer::ascii($p->name ?? '');
+            $p->short_desc_ascii = TextNormalizer::ascii($p->short_desc ?? '');
+        });
+    }
 
     public function brand()
     {

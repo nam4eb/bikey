@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->command->info('Seeding roles and permissions...');
-        $this->call(RolePermissionSeeder::class);
+        $this->call(PermissionsSeeder::class);
 
         $this->command->info('Creating admin user...');
         $admin = User::firstOrCreate(
@@ -125,6 +125,17 @@ class DatabaseSeeder extends Seeder
                     'shipping_total' => $shipping,
                     'grand_total' => $grand,
                 ]);
+            }
+        });
+
+        $this->command->info('Seeding news and comments...');
+        $users = User::factory(5)->create();
+        \App\Models\News::factory(10)->create()->each(function ($news) use ($users) {
+            $comments = \App\Models\NewsComment::factory(rand(2, 5))->make();
+            foreach ($comments as $comment) {
+                $comment->user_id = $users->random()->id;
+                $comment->news_id = $news->id;
+                $comment->save();
             }
         });
 

@@ -46,14 +46,21 @@ class CartController extends Controller
         $cart = $this->getCart($request);
         $variant = Variant::findOrFail($request->variant_id);
 
+        // Check available stock (do not oversell in cart)
+        $existingQty = (int) ($cart->items()->where('variant_id', $variant->id)->value('quantity') ?? 0);
+        $requested = (int) $request->quantity;
+        if ($variant->stock < ($existingQty + $requested)) {
+            return response()->json(['message' => 'Sản phẩm đã hết hàng hoặc không đủ số lượng.'], 422);
+        }
+
         $cartItem = $cart->items()->where('variant_id', $variant->id)->first();
 
         if ($cartItem) {
-            $cartItem->increment('quantity', $request->quantity);
+            $cartItem->increment('quantity', $requested);
         } else {
             $cartItem = $cart->items()->create([
                 'variant_id' => $variant->id,
-                'quantity' => $request->quantity,
+                'quantity' => $requested,
             ]);
         }
 
@@ -69,6 +76,12 @@ class CartController extends Controller
 
         $cart = $this->getCart($request);
         $cartItem = $cart->items()->findOrFail($itemId);
+
+        // Ensure stock is sufficient for requested quantity
+        $variant = $cartItem->variant;
+        if ($variant && $request->quantity > $variant->stock) {
+            return response()->json(['message' => 'Số lượng vượt quá tồn kho hiện có.'], 422);
+        }
 
         $cartItem->update(['quantity' => $request->quantity]);
 

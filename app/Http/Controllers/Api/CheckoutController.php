@@ -8,71 +8,99 @@ use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Order;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\OrderPlaced;
 
 class CheckoutController extends Controller
 {
     private function getCart(Request $request)
     {
-        if (Auth::check()) {
-            return Cart::where('user_id', Auth::id())->first();
-        }
-
-        $sessionId = $request->session()->getId();
-        return Cart::where('session_id', $sessionId)->first();
+        // Checkout requires authentication, so we only need to get the user's cart.
+        return Cart::where('user_id', $request->user()->id)->first();
     }
 
     public function store(Request $request)
     {
+        $user = $request->user();
+
         $validated = $request->validate([
-            'customer_name' => 'required|string|max:255',
-            'customer_email' => 'required|email|max:255',
-            'customer_phone' => 'required|string|max:20',
             'shipping_address.line1' => 'required|string|max:255',
             'shipping_address.ward' => 'required|string|max:255',
             'shipping_address.district' => 'required|string|max:255',
             'shipping_address.province' => 'required|string|max:255',
             'notes' => 'nullable|string',
+            'payment_method' => 'nullable|string|in:cod,vnpay,momo,zalopay',
         ]);
 
         $cart = $this->getCart($request);
 
-        if (!$cart || $cart->items->isEmpty()) {
+        $items = $cart ? $cart->items()->with('variant.product')->get() : collect();
+        if (!$cart || $items->isEmpty()) {
             return response()->json(['message' => 'Your cart is empty.'], 400);
         }
 
-        $cart->load('items.variant.product');
-
-        $total = $cart->items->reduce(function ($carry, $item) {
-            $price = $item->variant->price_override ?? $item->variant->product->price;
-            return $carry + ($price * $item->quantity);
-        }, 0);
+        // Calculate totals
+        $subtotal = $items->reduce(fn ($carry, $item) => $carry + ($item->variant->price_override ?? $item->variant->product->price) * $item->quantity, 0);
+        $shipping = 0; // Free shipping for now
+        $grand = $subtotal + $shipping;
 
         $order = null;
-        DB::transaction(function () use ($cart, $validated, $total, &$order) {
+        DB::transaction(function () use ($cart, $items, $validated, $user, $subtotal, $shipping, $grand, &$order) {
             $order = Order::create([
-                'user_id' => Auth::id(),
-                'customer_name' => $validated['customer_name'],
-                'customer_email' => $validated['customer_email'],
-                'customer_phone' => $validated['customer_phone'],
-                'shipping_address' => json_encode($validated['shipping_address']),
+                'customer_id' => $user->id,
+                'customer_name' => $user->name,
+                'customer_email' => $user->email,
+                'customer_phone' => $user->phone, // Assuming user model has a phone field
+                'shipping_address' => $validated['shipping_address'],
                 'notes' => $validated['notes'] ?? null,
-                'total_amount' => $total,
                 'status' => 'pending',
+                'payment_status' => 'unpaid',
+                'payment_method' => $validated['payment_method'] ?? 'cod',
+                'subtotal' => $subtotal,
+                'shipping_total' => $shipping,
+                'grand_total' => $grand,
             ]);
 
-            foreach ($cart->items as $item) {
+            foreach ($items as $item) {
+                $variant = $item->variant()->lockForUpdate()->first();
+                $qty = (int) $item->quantity;
+                if ($variant->stock < $qty) {
+                    throw new \RuntimeException("Sản phẩm {$variant->sku} đã hết hàng hoặc không đủ số lượng");
+                }
+                $unit = $variant->price_override ?? $variant->product->price;
+
                 $order->items()->create([
-                    'variant_id' => $item->variant_id,
-                    'quantity' => $item->quantity,
-                    'price' => $item->variant->price_override ?? $item->variant->product->price,
+                    'variant_id' => $variant->id,
+                    'product_name' => $variant->product->name,
+                    'sku' => $variant->sku,
+                    'quantity' => $qty,
+                    'unit_price' => $unit,
                 ]);
+
+                $variant->decrement('stock', $qty);
             }
 
             $cart->delete();
         });
 
-        return response()->json(['message' => 'Order placed successfully.', 'order' => $order], 201);
+        if ($order) {
+            $order->addHistory('created', ['by' => 'customer'], 'customer');
+        }
+
+        try {
+            Mail::to($user->email)->send(new OrderPlaced($order->fresh('items')));
+            if (config('mail.from.address')) {
+                Mail::to(config('mail.from.address'))->send(new OrderPlaced($order));
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('OrderPlaced mail failed: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'message' => 'Order placed successfully.',
+            'order' => $order->load('items'),
+        ], 201);
     }
 }
